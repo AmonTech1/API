@@ -5,7 +5,7 @@ const meta = {
     name: 'APK Downloader',
     desc: 'Search and download APK files from multiple sources',
     method: ['get'],
-    category: 'Downloader',
+    category: 'downloader',
     params: [
         { 
             name: 'apikey', 
