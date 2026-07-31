@@ -13,7 +13,7 @@ const meta = {
     name: 'Song Downloader',
     desc: 'Download songs from YouTube (MP3)',
     method: ['get'],
-    category: 'Music',
+    category: 'downloader',
     params: [
         { name: 'apikey', desc: 'Your personal API key', required: true },
         { name: 'query', desc: 'Song name or YouTube URL', required: true, example: 'Shape of You' }
