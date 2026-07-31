@@ -13,7 +13,7 @@ const meta = {
     name: 'Song Downloader v2',
     desc: 'Search and download a song as MP3 from YouTube',
     method: ['get'],
-    category: 'Music',
+    category: 'downloader',
     params: [
         { 
             name: 'apikey', 
