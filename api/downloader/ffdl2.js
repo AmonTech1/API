@@ -5,7 +5,7 @@ const meta = {
     name: 'Facebook Downloader 2',
     desc: 'Download Facebook videos with multiple quality options',
     method: ['get'],
-    category: 'Downloader',
+    category: 'downloader',
     params: [
         { 
             name: 'apikey', 
