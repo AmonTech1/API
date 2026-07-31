@@ -5,7 +5,7 @@ const meta = {
     name: 'YouTube Search All',
     desc: 'Search videos, playlists, and channels on YouTube',
     method: ['get'],
-    category: 'Music',
+    category: 'downloader',
     params: [
         { 
             name: 'apikey', 
