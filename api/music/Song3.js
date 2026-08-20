@@ -1,8 +1,6 @@
 // api/music/song2.js - Song Downloader (Full MP3 with Fallback)
 const axios = require('axios');
 const yts = require('yt-search');
-const fs = require('fs');
-const path = require('path');
 
 // ===== CONFIGURATION =====
 const AXIOS_DEFAULTS = {
@@ -69,7 +67,7 @@ async function getEliteProTechDownloadByUrl(youtubeUrl) {
 // ===== META =====
 const meta = {
     name: 'Song Downloader v2',
-    desc: 'Download full songs from YouTube (MP3) with multiple API fallbacks',
+    desc: 'Download full songs from YouTube (MP3)',
     method: ['get'],
     category: 'music',
     params: [
@@ -107,7 +105,6 @@ async function onStart({ req, res }) {
         // Check if it's a YouTube URL
         if (query.includes('youtube.com') || query.includes('youtu.be')) {
             isUrl = true;
-            // Search with the URL to get video info
             const search = await yts(query);
             if (!search || !search.videos || search.videos.length === 0) {
                 return res.status(404).json({
@@ -117,7 +114,6 @@ async function onStart({ req, res }) {
             }
             video = search.videos[0];
         } else {
-            // Search YouTube by query
             const { videos } = await yts(query);
             if (!videos || videos.length === 0) {
                 return res.status(404).json({
@@ -128,32 +124,25 @@ async function onStart({ req, res }) {
             video = videos[0];
         }
 
-        // ===== TRY ALL API METHODS =====
+        // ===== TRY ALL API METHODS (silently) =====
         let audioData = null;
         let audioBuffer = null;
         let downloadSuccess = false;
-        let usedMethod = '';
-        const errors = [];
 
         const apiMethods = [
-            { name: 'EliteProTech', method: () => getEliteProTechDownloadByUrl(video.url) },
-            { name: 'Yupra', method: () => getYupraDownloadByUrl(video.url) },
-            { name: 'Okatsu', method: () => getOkatsuDownloadByUrl(video.url) },
-            { name: 'Izumi', method: () => getIzumiDownloadByUrl(video.url) }
+            { method: () => getEliteProTechDownloadByUrl(video.url) },
+            { method: () => getYupraDownloadByUrl(video.url) },
+            { method: () => getOkatsuDownloadByUrl(video.url) },
+            { method: () => getIzumiDownloadByUrl(video.url) }
         ];
 
         for (const apiMethod of apiMethods) {
             try {
-                console.log(`[Song2] Trying ${apiMethod.name}...`);
                 audioData = await apiMethod.method();
                 const audioUrl = audioData.download;
                 
-                if (!audioUrl) {
-                    errors.push(`${apiMethod.name}: No download URL`);
-                    continue;
-                }
+                if (!audioUrl) continue;
 
-                // Download the audio
                 const audioResponse = await axios.get(audioUrl, {
                     responseType: 'arraybuffer',
                     timeout: 120000,
@@ -163,17 +152,11 @@ async function onStart({ req, res }) {
                 });
                 audioBuffer = Buffer.from(audioResponse.data);
 
-                if (audioBuffer && audioBuffer.length > 100000) { // At least 100KB
+                if (audioBuffer && audioBuffer.length > 100000) {
                     downloadSuccess = true;
-                    usedMethod = apiMethod.name;
-                    console.log(`[Song2] ${apiMethod.name} success!`);
                     break;
-                } else {
-                    errors.push(`${apiMethod.name}: Downloaded file too small (${audioBuffer?.length || 0} bytes)`);
                 }
             } catch (err) {
-                errors.push(`${apiMethod.name}: ${err.message}`);
-                console.log(`[Song2] ${apiMethod.name} failed: ${err.message}`);
                 await wait(1000);
             }
         }
@@ -181,9 +164,8 @@ async function onStart({ req, res }) {
         if (!downloadSuccess || !audioBuffer) {
             return res.status(500).json({
                 error: 'Download failed',
-                message: 'All download sources failed',
-                attempts: errors,
-                suggestion: 'Try again later or use a different query'
+                message: 'Unable to download the song. Please try again later.',
+                suggestion: 'Try a different song or try again later'
             });
         }
 
@@ -193,21 +175,14 @@ async function onStart({ req, res }) {
 
         // ===== CONVERT TO MP3 IF NEEDED =====
         let finalBuffer = audioBuffer;
-        let conversionNeeded = false;
 
         if (!isMp3) {
-            conversionNeeded = true;
             try {
-                // Try to convert using ffmpeg if available
                 const { toAudio } = await import('../../utils/converter.js').catch(() => ({ toAudio: null }));
                 if (toAudio) {
-                    console.log('[Song2] Converting to MP3...');
                     finalBuffer = await toAudio(audioBuffer, 'm4a');
-                } else {
-                    console.log('[Song2] Converter not available, using original format');
                 }
             } catch (convErr) {
-                console.log('[Song2] Conversion failed, using original format');
                 finalBuffer = audioBuffer;
             }
         }
@@ -221,20 +196,16 @@ async function onStart({ req, res }) {
                     timeout: 10000
                 });
                 thumbnailBase64 = Buffer.from(thumbRes.data).toString('base64');
-            } catch (e) {
-                // No thumbnail
-            }
+            } catch (e) {}
         }
 
-        // ===== FORMAT RESPONSE =====
+        // ===== FORMAT RESPONSE (NO METHOD USED) =====
         const title = audioData?.title || video.title || 'Unknown Song';
         const duration = video.timestamp || 'Unknown';
         const author = video.author?.name || 'Unknown';
 
         return res.json({
             success: true,
-            method_used: usedMethod,
-            conversion: conversionNeeded ? 'converted to MP3' : 'already MP3',
             song: {
                 title: title,
                 duration: duration,
@@ -246,8 +217,7 @@ async function onStart({ req, res }) {
             },
             download: {
                 audio: finalBuffer.toString('base64'),
-                format: 'mp3',
-                url: video.url
+                format: 'mp3'
             }
         });
 
